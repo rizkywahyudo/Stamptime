@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StampFoto — Editor Timestamp Foto Manual</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Roboto -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Roboto', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom sleek scrollbars for dark studio theme */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #18181b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #3f3f46;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #52525b;
+        }
+
+        /* Custom range slider styling */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: #27272a;
+            height: 6px;
+            border-radius: 9999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            border: 2px solid #09090b;
+            transition: transform 0.15s ease, background 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+            background: #60a5fa;
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            border: 2px solid #09090b;
+        }
+
+        /* Checkerboard pattern behind canvas */
+        .canvas-backdrop {
+            background-color: #09090b;
+            background-image: radial-gradient(#27272a 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        /* Smooth toast animation */
+        @keyframes slideUp {
+            from { opacity: 0; transform: translate(-50%, 16px); }
+            to { opacity: 1; transform: translate(-50%, 0); }
+        }
+        .toast-enter {
+            animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 font-sans antialiased min-h-screen flex flex-col selection:bg-blue-500/30 selection:text-blue-200">
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-30 bg-zinc-950/80 backdrop-blur-md border-b border-zinc-800/80">
+        <div class="max-w-[1600px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-500/20">
+                    <i data-lucide="camera" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-semibold tracking-tight text-white leading-none">StampFoto</h1>
+                    <p class="text-[11px] sm:text-xs text-zinc-400 mt-1">Editor Timestamp Foto Manual</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button id="btnResetAll" type="button" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-zinc-300 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 transition-colors flex items-center gap-1.5" title="Kembalikan ke contoh awal">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">Reset ke Contoh</span>
+                </button>
+                <button id="btnDownloadTop" type="button" class="px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium text-white bg-blue-600 hover:bg-blue-500 active:bg-blue-700 shadow-lg shadow-blue-600/20 transition-all flex items-center gap-1.5">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>Unduh Foto</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Two-Column Studio Workspace -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- LEFT PANEL: Controls & Settings -->
+        <aside class="lg:col-span-5 xl:col-span-4 space-y-5 order-2 lg:order-1">
+
+            <!-- 1. Upload Foto Card -->
+            <section class="bg-zinc-900/90 border border-zinc-800/80 rounded-2xl p-4 sm:p-5 shadow-xl">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+                        <i data-lucide="image-plus" class="w-4 h-4 text-blue-400"></i>
+                        Upload Foto
+                    </h2>
+                    <span id="imageMetaBadge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400">
+                        Latar Contoh
+                    </span>
+                </div>
+
+                <div id="dropZone" class="relative group border-2 border-dashed border-zinc-700 hover:border-blue-500/70 bg-zinc-950/60 hover:bg-zinc-900 rounded-xl p-5 text-center cursor-pointer transition-all">
+                    <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp" class="hidden">
+                    <div class="flex flex-col items-center gap-2">
+                        <div class="w-10 h-10 rounded-full bg-zinc-800 group-hover:bg-blue-500/10 flex items-center justify-center transition-colors">
+                            <i data-lucide="upload-cloud" class="w-5 h-5 text-zinc-400 group-hover:text-blue-400 transition-colors"></i>
+                        </div>
+                        <div>
+                            <p class="text-sm font-medium text-zinc-200">Klik atau seret foto ke sini</p>
+                            <p class="text-xs text-zinc-500 mt-0.5">Mendukung JPG, PNG, WebP (resolusi asli terjaga)</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. Edit Timestamp (Manual) Card -->
+            <section class="bg-zinc-900/90 border border-zinc-800/80 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+                        <i data-lucide="clock" class="w-4 h-4 text-blue-400"></i>
+                        Edit Timestamp (Manual)
+                    </h2>
+                    <button id="btnSetNow" type="button" class="text-xs font-medium text-blue-400 hover:text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 px-2.5 py-1 rounded-lg transition-colors flex items-center gap-1">
+                        <i data-lucide="sparkles" class="w-3 h-3"></i>
+                        Waktu Sekarang
+                    </button>
+                </div>
+
+                <!-- Date & Time Picker -->
+                <div>
+                    <label for="dateTimePicker" class="block text-xs font-medium text-zinc-400 mb-1.5">
+                        Pilih Tanggal & Waktu (otomatis ke format Indonesia)
+                    </label>
+                    <input id="dateTimePicker" type="datetime-local" step="1"
+                        class="w-full bg-zinc-950 border border-zinc-700/80 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl px-3.5 py-2.5 text-sm text-zinc-100 outline-none transition-all [color-scheme:dark]">
+                </div>
+
+                <!-- Direct Text Input for Line 1 (Date/Time) -->
+                <div>
+                    <label for="dateTextInput" class="block text-xs font-medium text-zinc-400 mb-1.5">
+                        Teks Baris Tanggal & Waktu (bisa diedit bebas)
+                    </label>
+                    <input id="dateTextInput" type="text"
+                        value="30 Des 2026 08.59.59"
+                        placeholder="Contoh: 30 Des 2026 08.59.59"
+                        class="w-full bg-zinc-950 border border-zinc-700/80 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl px-3.5 py-2.5 text-sm text-white font-normal outline-none transition-all">
+                </div>
+
+                <!-- Multi-line Address / Location Textarea -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label for="addressInput" class="text-xs font-medium text-zinc-400">
+                            Alamat / Lokasi (satu baris per enter)
+                        </label>
+                        <button id="btnResetAddress" type="button" class="text-[11px] text-zinc-500 hover:text-zinc-300 transition-colors">
+                            Reset Contoh
+                        </button>
+                    </div>
+                    <textarea id="addressInput" rows="5"
+                        placeholder="Masukkan baris alamat di sini..."
+                        class="w-full bg-zinc-950 border border-zinc-700/80 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl px-3.5 py-2.5 text-sm text-white font-normal leading-relaxed outline-none transition-all resize-y">No.15 Blok I
+Kelapa Gading Barat
+Kecamatan Kelapa Gading
+Jakarta Utara
+Daerah Khusus Ibukota Jakarta</textarea>
+                </div>
+            </section>
+
+            <!-- 3. Kustomisasi Tampilan Card -->
+            <section class="bg-zinc-900/90 border border-zinc-800/80 rounded-2xl p-4 sm:p-5 shadow-xl space-y-5">
+                <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+                    <i data-lucide="sliders" class="w-4 h-4 text-blue-400"></i>
+                    Kustomisasi Tampilan
+                </h2>
+
+                <!-- Position Presets -->
+                <div>
+                    <label class="block text-xs font-medium text-zinc-400 mb-2">Posisi Timestamp</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" data-pos="top-left" class="pos-btn px-3 py-2 rounded-xl text-xs font-medium border border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-white hover:border-zinc-700 transition-all flex items-center justify-center gap-1.5">
+                            <i data-lucide="arrow-up-left" class="w-3.5 h-3.5"></i> Kiri Atas
+                        </button>
+                        <button type="button" data-pos="top-right" class="pos-btn px-3 py-2 rounded-xl text-xs font-medium border border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-white hover:border-zinc-700 transition-all flex items-center justify-center gap-1.5">
+                            <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i> Kanan Atas
+                        </button>
+                        <button type="button" data-pos="bottom-left" class="pos-btn px-3 py-2 rounded-xl text-xs font-medium border border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-white hover:border-zinc-700 transition-all flex items-center justify-center gap-1.5">
+                            <i data-lucide="arrow-down-left" class="w-3.5 h-3.5"></i> Kiri Bawah
+                        </button>
+                        <button type="button" data-pos="bottom-right" class="pos-btn px-3 py-2 rounded-xl text-xs font-medium border border-blue-500 bg-blue-500/15 text-blue-300 transition-all flex items-center justify-center gap-1.5">
+                            <i data-lucide="arrow-down-right" class="w-3.5 h-3.5"></i> Kanan Bawah
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Text Alignment -->
+                <div>
+                    <label class="block text-xs font-medium text-zinc-400 mb-2">Perataan Teks</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" data-align="left" class="align-btn px-3 py-2 rounded-xl text-xs font-medium border border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-white transition-all flex items-center justify-center gap-1.5">
+                            <i data-lucide="align-left" class="w-3.5 h-3.5"></i> Kiri
+                        </button>
+                        <button type="button" data-align="center" class="align-btn px-3 py-2 rounded-xl text-xs font-medium border border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-white transition-all flex items-center justify-center gap-1.5">
+                            <i data-lucide="align-center" class="w-3.5 h-3.5"></i> Tengah
+                        </button>
+                        <button type="button" data-align="right" class="align-btn px-3 py-2 rounded-xl text-xs font-medium border border-blue-500 bg-blue-500/15 text-blue-300 transition-all flex items-center justify-center gap-1.5">
+                            <i data-lucide="align-right" class="w-3.5 h-3.5"></i> Kanan
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Font Size & Line Height Sliders -->
+                <div class="space-y-4">
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <label for="fontSizeSlider" class="font-medium text-zinc-400">Ukuran Font (skala relatif)</label>
+                            <span id="fontSizeVal" class="text-zinc-200 font-mono">3.4%</span>
+                        </div>
+                        <input id="fontSizeSlider" type="range" min="1.5" max="8.0" step="0.1" value="3.4" class="w-full">
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <label for="lineHeightSlider" class="font-medium text-zinc-400">Jarak Antar Baris</label>
+                            <span id="lineHeightVal" class="text-zinc-200 font-mono">1.22</span>
+                        </div>
+                        <input id="lineHeightSlider" type="range" min="0.95" max="1.8" step="0.02" value="1.22" class="w-full">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <div class="flex justify-between text-xs mb-1.5">
+                                <label for="marginXSlider" class="font-medium text-zinc-400">Margin Kiri/Kanan</label>
+                                <span id="marginXVal" class="text-zinc-200 font-mono">2.4%</span>
+                            </div>
+                            <input id="marginXSlider" type="range" min="0" max="15" step="0.2" value="2.4" class="w-full">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs mb-1.5">
+                                <label for="marginYSlider" class="font-medium text-zinc-400">Margin Atas/Bawah</label>
+                                <span id="marginYVal" class="text-zinc-200 font-mono">2.0%</span>
+                            </div>
+                            <input id="marginYSlider" type="range" min="0" max="15" step="0.2" value="2.0" class="w-full">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Color Picker & Shadow Toggle -->
+                <div class="pt-2 border-t border-zinc-800 flex items-center justify-between gap-4">
+                    <div class="flex items-center gap-3">
+                        <label for="textColorInput" class="text-xs font-medium text-zinc-400">Warna Teks</label>
+                        <div class="flex items-center gap-2 bg-zinc-950 border border-zinc-700/80 rounded-lg px-2 py-1">
+                            <input id="textColorInput" type="color" value="#FFFFFF" class="w-6 h-6 rounded cursor-pointer bg-transparent border-0 p-0">
+                            <span id="textColorHex" class="text-xs font-mono text-zinc-300">#FFFFFF</span>
+                        </div>
+                    </div>
+
+                    <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                        <input id="shadowToggle" type="checkbox" checked class="sr-only peer">
+                        <div class="w-9 h-5 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600 relative"></div>
+                        <span class="text-xs font-medium text-zinc-300">Bayangan Teks</span>
+                    </label>
+                </div>
+            </section>
+
+            <!-- 4. Pengaturan Unduh Card -->
+            <section class="bg-zinc-900/90 border border-zinc-800/80 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
+                <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+                    <i data-lucide="file-down" class="w-4 h-4 text-blue-400"></i>
+                    Pengaturan Unduh
+                </h2>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-zinc-400 mb-1.5">Format File</label>
+                        <select id="formatSelect" class="w-full bg-zinc-950 border border-zinc-700/80 focus:border-blue-500 rounded-xl px-3 py-2 text-sm text-white outline-none">
+                            <option value="image/jpeg">JPG (Ukuran Ringan)</option>
+                            <option value="image/png">PNG (Tanpa Kompresi)</option>
+                        </select>
+                    </div>
+                    <div id="qualityWrapper">
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <label for="qualitySlider" class="font-medium text-zinc-400">Kualitas JPG</label>
+                            <span id="qualityVal" class="text-zinc-200 font-mono">95%</span>
+                        </div>
+                        <input id="qualitySlider" type="range" min="0.5" max="1" step="0.01" value="0.95" class="w-full mt-2.5">
+                    </div>
+                </div>
+
+                <button id="btnDownloadMain" type="button" class="w-full py-3 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 active:scale-[0.99] shadow-lg shadow-blue-600/25 transition-all flex items-center justify-center gap-2">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    Unduh Foto dengan Timestamp
+                </button>
+            </section>
+        </aside>
+
+        <!-- RIGHT PANEL: Live High-Res Canvas Preview -->
+        <section class="lg:col-span-7 xl:col-span-8 lg:sticky lg:top-[88px] order-1 lg:order-2 flex flex-col gap-3">
+            <div class="bg-zinc-900/90 border border-zinc-800/80 rounded-2xl overflow-hidden shadow-2xl flex flex-col">
+                <!-- Preview Header -->
+                <div class="px-4 py-3 border-b border-zinc-800/80 flex items-center justify-between bg-zinc-900">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span class="text-xs font-medium text-zinc-300">Pratinjau Langsung (Canvas Resolusi Asli)</span>
+                    </div>
+                    <span id="resolutionLabel" class="text-xs font-mono text-zinc-400">1200 × 1600 px</span>
+                </div>
+
+                <!-- Canvas Container -->
+                <div class="canvas-backdrop p-4 sm:p-6 flex items-center justify-center min-h-[380px] sm:min-h-[520px] lg:min-h-[680px]">
+                    <canvas id="previewCanvas" class="max-w-full max-h-[76vh] w-auto h-auto rounded-lg shadow-2xl shadow-black/60 block"></canvas>
+                </div>
+            </div>
+
+            <p class="text-center text-xs text-zinc-500">
+                Seluruh proses pengeditan dilakukan langsung di perangkat Anda. Foto tidak dikirim ke server mana pun.
+            </p>
+        </section>
+    </main>
+
+    <!-- Toast Notification Container -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden">
+        <div class="bg-zinc-900 border border-zinc-700 text-zinc-100 px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-2 text-sm">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+            <span id="toastMessage">Berhasil!</span>
+        </div>
+    </div>
+
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+
+        // Constants matching the exact reference photo format
+        const INDO_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        const DEFAULT_DATE_TEXT = '30 Des 2026 08.59.59';
+        const DEFAULT_ADDRESS = [
+            'No.15 Blok I',
+            'Kelapa Gading Barat',
+            'Kecamatan Kelapa Gading',
+            'Jakarta Utara',
+            'Daerah Khusus Ibukota Jakarta'
+        ].join('\n');
+
+        // App State
+        const state = {
+            image: null,           // Loaded HTMLImageElement
+            fileName: 'stampfoto', // Base name for downloaded file
+            dateText: DEFAULT_DATE_TEXT,
+            addressText: DEFAULT_ADDRESS,
+            position: 'bottom-right',
+            align: 'right',
+            fontSizePct: 3.4,      // Percentage of image width
+            lineHeight: 1.22,
+            marginXPct: 2.4,
+            marginYPct: 2.0,
+            color: '#FFFFFF',
+            shadow: true,
+            format: 'image/jpeg',
+            quality: 0.95
+        };
+
+        // DOM Elements
+        const canvas = document.getElementById('previewCanvas');
+        const ctx = canvas.getContext('2d');
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const imageMetaBadge = document.getElementById('imageMetaBadge');
+        const resolutionLabel = document.getElementById('resolutionLabel');
+
+        const dateTimePicker = document.getElementById('dateTimePicker');
+        const dateTextInput = document.getElementById('dateTextInput');
+        const addressInput = document.getElementById('addressInput');
+
+        const fontSizeSlider = document.getElementById('fontSizeSlider');
+        const fontSizeVal = document.getElementById('fontSizeVal');
+        const lineHeightSlider = document.getElementById('lineHeightSlider');
+        const lineHeightVal = document.getElementById('lineHeightVal');
+        const marginXSlider = document.getElementById('marginXSlider');
+        const marginXVal = document.getElementById('marginXVal');
+        const marginYSlider = document.getElementById('marginYSlider');
+        const marginYVal = document.getElementById('marginYVal');
+
+        const textColorInput = document.getElementById('textColorInput');
+        const textColorHex = document.getElementById('textColorHex');
+        const shadowToggle = document.getElementById('shadowToggle');
+
+        const formatSelect = document.getElementById('formatSelect');
+        const qualityWrapper = document.getElementById('qualityWrapper');
+        const qualitySlider = document.getElementById('qualitySlider');
+        const qualityVal = document.getElementById('qualityVal');
+
+        const posButtons = document.querySelectorAll('.pos-btn');
+        const alignButtons = document.querySelectorAll('.align-btn');
+
+        // Helper: Show Toast Message
+        let toastTimer;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toastMessage');
+            toastMsg.textContent = msg;
+            toast.classList.remove('hidden', 'toast-enter');
+            void toast.offsetWidth; // trigger reflow
+            toast.classList.add('toast-enter');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 2500);
+        }
+
+        // Helper: Format JS Date into exact Indonesian format "DD MMM YYYY HH.mm.ss"
+        function formatIndoTimestamp(date) {
+            const dd = String(date.getDate()).padStart(2, '0');
+            const mmm = INDO_MONTHS[date.getMonth()];
+            const yyyy = date.getFullYear();
+            const hh = String(date.getHours()).padStart(2, '0');
+            const mm = String(date.getMinutes()).padStart(2, '0');
+            const ss = String(date.getSeconds()).padStart(2, '0');
+            return `${dd} ${mmm} ${yyyy} ${hh}.${mm}.${ss}`;
+        }
+
+        // Helper: Format JS Date to datetime-local input value
+        function toDateTimeLocalValue(date) {
+            const pad = (n) => String(n).padStart(2, '0');
+            return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+        }
+
+        // Draw subtle dark textured background when no photo is uploaded yet
+        function drawDefaultBackground(w, h) {
+            const grad = ctx.createLinearGradient(0, 0, w, h);
+            grad.addColorStop(0, '#18181f');
+            grad.addColorStop(1, '#111015');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, w, h);
+
+            // Subtle photographic noise texture
+            const imageData = ctx.getImageData(0, 0, w, h);
+            const data = imageData.data;
+            for (let i = 0; i < data.length; i += 4) {
+                const grain = (Math.random() - 0.5) * 10;
+                data[i] = Math.max(0, Math.min(255, data[i] + grain));
+                data[i + 1] = Math.max(0, Math.min(255, data[i + 1] + grain));
+                data[i + 2] = Math.max(0, Math.min(255, data[i + 2] + grain));
+            }
+            ctx.putImageData(imageData, 0, 0);
+        }
+
+        // Main Canvas Renderer
+        function renderCanvas() {
+            const w = state.image ? state.image.naturalWidth : 1200;
+            const h = state.image ? state.image.naturalHeight : 1600;
+
+            canvas.width = w;
+            canvas.height = h;
+            resolutionLabel.textContent = `${w} × ${h} px`;
+
+            // 1. Draw Background / Photo
+            if (state.image) {
+                ctx.drawImage(state.image, 0, 0, w, h);
+            } else {
+                drawDefaultBackground(w, h);
+            }
+
+            // 2. Collect all timestamp lines
+            const dateLine = state.dateText.trim();
+            const addressLines = state.addressText
+                .split('\n')
+                .map(line => line.trim())
+                .filter(line => line.length > 0);
+
+            const lines = [];
+            if (dateLine) lines.push(dateLine);
+            lines.push(...addressLines);
+
+            if (lines.length === 0) return;
+
+            // 3. Calculate Responsive Typography relative to image width
+            const baseRef = Math.min(w, h);
+            const fontSize = Math.max(12, Math.round((w * state.fontSizePct) / 100));
+            const lineStep = fontSize * state.lineHeight;
+            const marginX = Math.round((w * state.marginXPct) / 100);
+            const marginY = Math.round((h * state.marginYPct) / 100);
+
+            ctx.save();
+            ctx.font = `400 ${fontSize}px "Roboto", "Inter", system-ui, -apple-system, sans-serif`;
+            ctx.fillStyle = state.color;
+            ctx.textAlign = state.align;
+            ctx.textBaseline = 'alphabetic';
+
+            // Optional subtle drop shadow for readability on bright photos
+            if (state.shadow) {
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
+                ctx.shadowBlur = Math.max(2, Math.round(fontSize * 0.14));
+                ctx.shadowOffsetX = 0;
+                ctx.shadowOffsetY = Math.max(1, Math.round(fontSize * 0.05));
+            } else {
+                ctx.shadowColor = 'transparent';
+                ctx.shadowBlur = 0;
+            }
+
+            // Calculate block width for center alignment edge offsets
+            const maxLineWidth = Math.max(...lines.map(l => ctx.measureText(l).width));
+            const totalTextHeight = (lines.length - 1) * lineStep + fontSize;
+
+            // Determine X anchor based on position + text alignment
+            let x;
+            const isLeftPos = state.position.includes('left');
+            if (state.align === 'left') {
+                x = isLeftPos ? marginX : (w - marginX - maxLineWidth);
+            } else if (state.align === 'right') {
+                x = isLeftPos ? (marginX + maxLineWidth) : (w - marginX);
+            } else {
+                // center
+                x = isLeftPos ? (marginX + maxLineWidth / 2) : (w - marginX - maxLineWidth / 2);
+            }
+
+            // Determine starting Y baseline for first line
+            let startY;
+            const isTopPos = state.position.includes('top');
+            if (isTopPos) {
+                startY = marginY + fontSize * 0.85;
+            } else {
+                const lastBaselineY = h - marginY - (fontSize * 0.18);
+                startY = lastBaselineY - (lines.length - 1) * lineStep;
+            }
+
+            // 4. Draw each line
+            lines.forEach((line, idx) => {
+                ctx.fillText(line, x, startY + idx * lineStep);
+            });
+
+            ctx.restore();
+        }
+
+        // Load Image File
+        function handleImageFile(file) {
+            if (!file || !file.type.startsWith('image/')) {
+                showToast('Harap pilih file gambar (JPG, PNG, atau WebP).');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    state.image = img;
+                    state.fileName = file.name.replace(/\.[^/.]+$/, '');
+                    imageMetaBadge.textContent = `${img.naturalWidth}×${img.naturalHeight}`;
+                    imageMetaBadge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400';
+                    renderCanvas();
+                    showToast('Foto berhasil dimuat!');
+                };
+                img.onerror = () => showToast('Gagal membaca file gambar.');
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Update active styles for preset button groups
+        function updateButtonGroup(buttons, activeAttr, activeVal) {
+            buttons.forEach(btn => {
+                const isActive = btn.dataset[activeAttr] === activeVal;
+                if (isActive) {
+                    btn.className = btn.className
+                        .replace('border-zinc-800 bg-zinc-950 text-zinc-400', 'border-blue-500 bg-blue-500/15 text-blue-300');
+                } else {
+                    btn.className = btn.className
+                        .replace('border-blue-500 bg-blue-500/15 text-blue-300', 'border-zinc-800 bg-zinc-950 text-zinc-400');
+                }
+            });
+        }
+
+        // Download Rendered Image
+        function downloadImage() {
+            const isPng = state.format === 'image/png';
+            const ext = isPng ? 'png' : 'jpg';
+            const dataUrl = isPng
+                ? canvas.toDataURL('image/png')
+                : canvas.toDataURL('image/jpeg', state.quality);
+
+            const link = document.createElement('a');
+            link.download = `${state.fileName}_timestamp.${ext}`;
+            link.href = dataUrl;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            showToast(`Foto berhasil diunduh sebagai ${ext.toUpperCase()}!`);
+        }
+
+        // Reset to exact reference example
+        function resetToExample() {
+            state.dateText = DEFAULT_DATE_TEXT;
+            state.addressText = DEFAULT_ADDRESS;
+            state.position = 'bottom-right';
+            state.align = 'right';
+            state.fontSizePct = 3.4;
+            state.lineHeight = 1.22;
+            state.marginXPct = 2.4;
+            state.marginYPct = 2.0;
+            state.color = '#FFFFFF';
+            state.shadow = true;
+
+            dateTextInput.value = state.dateText;
+            addressInput.value = state.addressText;
+            dateTimePicker.value = '2026-12-30T08:59:59';
+
+            fontSizeSlider.value = state.fontSizePct;
+            fontSizeVal.textContent = `${state.fontSizePct}%`;
+            lineHeightSlider.value = state.lineHeight;
+            lineHeightVal.textContent = state.lineHeight.toFixed(2);
+            marginXSlider.value = state.marginXPct;
+            marginXVal.textContent = `${state.marginXPct}%`;
+            marginYSlider.value = state.marginYPct;
+            marginYVal.textContent = `${state.marginYPct}%`;
+
+            textColorInput.value = state.color;
+            textColorHex.textContent = state.color;
+            shadowToggle.checked = state.shadow;
+
+            updateButtonGroup(posButtons, 'pos', state.position);
+            updateButtonGroup(alignButtons, 'align', state.align);
+
+            renderCanvas();
+            showToast('Dikembalikan ke contoh awal.');
+        }
+
+        // --- Event Listeners ---
+
+        // Upload & Drag/Drop
+        dropZone.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files[0]) handleImageFile(e.target.files[0]);
+        });
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('border-blue-500', 'bg-blue-500/5');
+        });
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('border-blue-500', 'bg-blue-500/5');
+        });
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('border-blue-500', 'bg-blue-500/5');
+            if (e.dataTransfer.files[0]) handleImageFile(e.dataTransfer.files[0]);
+        });
+
+        // Date/Time Picker -> auto format to Indonesian
+        dateTimePicker.addEventListener('input', (e) => {
+            if (!e.target.value) return;
+            const d = new Date(e.target.value);
+            if (!isNaN(d.getTime())) {
+                state.dateText = formatIndoTimestamp(d);
+                dateTextInput.value = state.dateText;
+                renderCanvas();
+            }
+        });
+
+        // Direct Date Text Input
+        dateTextInput.addEventListener('input', (e) => {
+            state.dateText = e.target.value;
+            renderCanvas();
+        });
+
+        // Address Textarea
+        addressInput.addEventListener('input', (e) => {
+            state.addressText = e.target.value;
+            renderCanvas();
+        });
+
+        // Quick Button: Waktu Sekarang
+        document.getElementById('btnSetNow').addEventListener('click', () => {
+            const now = new Date();
+            dateTimePicker.value = toDateTimeLocalValue(now);
+            state.dateText = formatIndoTimestamp(now);
+            dateTextInput.value = state.dateText;
+            renderCanvas();
+            showToast('Waktu diperbarui ke saat ini.');
+        });
+
+        // Quick Button: Reset Address
+        document.getElementById('btnResetAddress').addEventListener('click', () => {
+            state.addressText = DEFAULT_ADDRESS;
+            addressInput.value = DEFAULT_ADDRESS;
+            renderCanvas();
+        });
+
+        // Position Presets
+        posButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.position = btn.dataset.pos;
+                updateButtonGroup(posButtons, 'pos', state.position);
+                // Smart default alignment matching corner
+                if (state.position.includes('left')) {
+                    state.align = 'left';
+                } else {
+                    state.align = 'right';
+                }
+                updateButtonGroup(alignButtons, 'align', state.align);
+                renderCanvas();
+            });
+        });
+
+        // Alignment Presets
+        alignButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.align = btn.dataset.align;
+                updateButtonGroup(alignButtons, 'align', state.align);
+                renderCanvas();
+            });
+        });
+
+        // Sliders
+        fontSizeSlider.addEventListener('input', (e) => {
+            state.fontSizePct = parseFloat(e.target.value);
+            fontSizeVal.textContent = `${state.fontSizePct.toFixed(1)}%`;
+            renderCanvas();
+        });
+        lineHeightSlider.addEventListener('input', (e) => {
+            state.lineHeight = parseFloat(e.target.value);
+            lineHeightVal.textContent = state.lineHeight.toFixed(2);
+            renderCanvas();
+        });
+        marginXSlider.addEventListener('input', (e) => {
+            state.marginXPct = parseFloat(e.target.value);
+            marginXVal.textContent = `${state.marginXPct.toFixed(1)}%`;
+            renderCanvas();
+        });
+        marginYSlider.addEventListener('input', (e) => {
+            state.marginYPct = parseFloat(e.target.value);
+            marginYVal.textContent = `${state.marginYPct.toFixed(1)}%`;
+            renderCanvas();
+        });
+
+        // Color & Shadow
+        textColorInput.addEventListener('input', (e) => {
+            state.color = e.target.value.toUpperCase();
+            textColorHex.textContent = state.color;
+            renderCanvas();
+        });
+        shadowToggle.addEventListener('change', (e) => {
+            state.shadow = e.target.checked;
+            renderCanvas();
+        });
+
+        // Download Format & Quality
+        formatSelect.addEventListener('change', (e) => {
+            state.format = e.target.value;
+            qualityWrapper.style.opacity = state.format === 'image/png' ? '0.4' : '1';
+            qualitySlider.disabled = state.format === 'image/png';
+        });
+        qualitySlider.addEventListener('input', (e) => {
+            state.quality = parseFloat(e.target.value);
+            qualityVal.textContent = `${Math.round(state.quality * 100)}%`;
+        });
+
+        // Reset & Download Triggers
+        document.getElementById('btnResetAll').addEventListener('click', resetToExample);
+        document.getElementById('btnDownloadTop').addEventListener('click', downloadImage);
+        document.getElementById('btnDownloadMain').addEventListener('click', downloadImage);
+
+        // Initial Render on Load
+        dateTimePicker.value = '2026-12-30T08:59:59';
+        renderCanvas();
+    </script>
+</body>
+</html>
